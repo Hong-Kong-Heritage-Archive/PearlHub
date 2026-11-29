@@ -17,23 +17,32 @@ afterEach(() => {
 });
 
 describe("API configuration", () => {
-  it("reports a missing API base URL for discovery without calling a localhost fallback", async () => {
-    const fetch = vi.fn();
+  it("uses same-origin discovery by default", async () => {
+    const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify({ items: [], nextCursor: null }), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    }));
     vi.stubEnv("NEXT_PUBLIC_PEARLHUB_API_BASE_URL", "");
     vi.stubGlobal("fetch", fetch);
 
-    await expect(requestArtifacts(filters, null, new AbortController().signal))
-      .rejects.toMatchObject({ message: "The PearlHub API base URL is not configured." });
-    expect(fetch).not.toHaveBeenCalled();
+    await expect(requestArtifacts(filters, null, new AbortController().signal)).resolves.toEqual({
+      items: [],
+      nextCursor: null,
+    });
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(new URL(String(fetch.mock.calls[0]?.[0])).pathname).toBe("/api/v1/artifacts");
   });
 
-  it("reports a missing API base URL for Draft requests without calling a localhost fallback", async () => {
-    const fetch = vi.fn();
+  it("uses same-origin Draft requests by default", async () => {
+    const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify([]), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    }));
     vi.stubEnv("NEXT_PUBLIC_PEARLHUB_API_BASE_URL", "");
     vi.stubGlobal("fetch", fetch);
 
-    await expect(listDrafts())
-      .rejects.toMatchObject({ code: "API_URL_NOT_CONFIGURED" });
-    expect(fetch).not.toHaveBeenCalled();
+    await expect(listDrafts()).resolves.toEqual([]);
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(new URL(String(fetch.mock.calls[0]?.[0])).pathname).toBe("/api/v1/drafts");
   });
 });

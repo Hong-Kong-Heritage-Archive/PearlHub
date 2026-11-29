@@ -184,6 +184,15 @@ GitHub Actions run [`42477472878`](https://github.com/Hong-Kong-Heritage-Archive
 
 This is CI evidence for the checked-in commit. It is not evidence that GCP production deployment or live Firebase/Cloud SQL integration has been completed.
 
+### 3.5 Firebase Hosting static-export slice
+
+- Starting `main` HEAD for this slice: `78753bb` (`Merge pull request #6 from Hong-Kong-Heritage-Archive/cloud-run-cloud-sql-deployment`).
+- The Next.js App Router frontend supports static export. Dynamic Artifact, Version, Playground and Draft routes use build-time shell parameters because Pearls and Drafts are created after the frontend build.
+- Browser API requests default to same-origin `/api/v1`; a public `NEXT_PUBLIC_PEARLHUB_API_BASE_URL` remains available for local cross-origin development.
+- Firebase Hosting configuration is template-based and requires verified staging Cloud Run service and region values; it must not be deployed with invented GCP resources.
+- Live staging deployment, Firebase Auth browser sign-in and browser-to-Cloud Run E2E are **BLOCKED** until the PearlHub Firebase/GCP project, Hosting site, Cloud Run rewrite target and staging test identity are provided.
+- The staging workflow is manual-capable and runs static-build frontend checks before deployment. It does not deploy production automatically.
+
 ---
 
 ## 4. Immediate objective: Frontend and Deployment catch up
