@@ -104,3 +104,20 @@ From this directory, `npm run lint`, `npm run typecheck`, `npm test`, and `npm r
 ## Firebase Hosting static export
 
 `npm run build` produces the deployable static site in `web/out`. The repository includes `firebase.json.template` and `scripts/render-firebase-config.mjs`; render it only with an explicitly verified Cloud Run service name and region. Live Firebase/GCP resources and staging credentials are not assumed.
+
+## Combined backend and frontend deployment
+
+From the repository root, use the existing `.env.gcp` for GCP/Cloud Run values
+and `web/.env.local` for the public Firebase web configuration:
+
+```sh
+npm run deploy:all:dry-run
+npm run deploy:all:build
+npm run deploy:all -- --confirm
+```
+
+Live deployment requires `--confirm` or `CONFIRM_DEPLOY=1`. The combined script
+builds the backend image, deploys Cloud Run, builds the Next.js static export,
+renders `firebase.json`, and deploys Firebase Hosting. Use
+`sh scripts/deploy-all.sh --backend-only --confirm` or
+`sh scripts/deploy-all.sh --frontend-only --confirm` for one service.
