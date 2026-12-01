@@ -1,3 +1,5 @@
+import { buildPearlHubApiUrl, PearlHubApiConfigurationError } from "./api-config";
+
 export type ArtifactVisibility = "private" | "unlisted" | "public";
 
 export interface CurrentUser {
@@ -367,22 +369,14 @@ async function request(path: string, method: string, body: unknown, signal?: Abo
 }
 
 function buildApiUrl(path: string): URL {
-  const base = process.env.NEXT_PUBLIC_PEARLHUB_API_BASE_URL;
-  if (!base?.trim()) {
-    throw new DraftRequestError("The PearlHub API base URL is not configured.", 0, "API_URL_NOT_CONFIGURED");
-  }
-  let url: URL;
   try {
-    url = new URL(base);
-  } catch {
-    throw new DraftRequestError("The PearlHub API base URL is invalid.", 0, "INVALID_API_URL");
+    return buildPearlHubApiUrl(path);
+  } catch (error) {
+    if (error instanceof PearlHubApiConfigurationError) {
+      throw new DraftRequestError(error.message, 0, error.code);
+    }
+    throw error;
   }
-  if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) {
-    throw new DraftRequestError("The PearlHub API base URL must use HTTP(S) and must not include credentials.", 0, "INVALID_API_URL");
-  }
-  const root = url.pathname.replace(/\/+$/, "");
-  const apiRoot = root.endsWith("/api/v1") ? root : `${root}/api/v1`;
-  return new URL(`${apiRoot}${path}`, url.origin);
 }
 
 async function readDraft(response: Response): Promise<Draft> {

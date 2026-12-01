@@ -48,13 +48,13 @@ npm ci
 npm run dev
 ```
 
-Open <http://localhost:3000>. Configure `NEXT_PUBLIC_PEARLHUB_API_BASE_URL` before starting or building the frontend; there is no hard-coded API-host fallback. For the local backend's default port:
+Open <http://localhost:3000>. By default, browser API calls use same-origin `/api/v1`; set `NEXT_PUBLIC_PEARLHUB_API_BASE_URL` only for local/development cross-origin backend access. For the local backend's default port:
 
 ```sh
 NEXT_PUBLIC_PEARLHUB_API_BASE_URL=http://localhost:8080 npm run dev
 ```
 
-To use another backend origin, set the same variable to that origin. If it is missing or invalid, API requests show a configuration error instead of silently targeting a local server.
+To use another backend origin, set the same variable to that origin. If it is invalid, API requests show a configuration error instead of silently targeting a local server.
 
 The value is a public API origin/base path, not a credential. In development mode, the backend allows the default frontend origins `http://localhost:3000` and `http://127.0.0.1:3000`. Set `PEARLHUB_DEV_CORS_ORIGINS` in the backend environment to a comma-separated list of exact HTTP(S) origins if your frontend uses another origin. This allowlist is enabled only in development; the UI calls the configured API directly and does not proxy requests.
 
@@ -100,3 +100,24 @@ For local creation with the development-only fake authenticator, enter the `DEV_
 ## Checks
 
 From this directory, `npm run lint`, `npm run typecheck`, `npm test`, and `npm run build` run the frontend checks.
+
+## Firebase Hosting static export
+
+`npm run build` produces the deployable static site in `web/out`. The repository includes `firebase.json.template` and `scripts/render-firebase-config.mjs`; render it only with an explicitly verified Cloud Run service name and region. Live Firebase/GCP resources and staging credentials are not assumed.
+
+## Combined backend and frontend deployment
+
+From the repository root, use the existing `.env.gcp` for GCP/Cloud Run values
+and `web/.env.local` for the public Firebase web configuration:
+
+```sh
+npm run deploy:all:dry-run
+npm run deploy:all:build
+npm run deploy:all -- --confirm
+```
+
+Live deployment requires `--confirm` or `CONFIRM_DEPLOY=1`. The combined script
+builds the backend image, deploys Cloud Run, builds the Next.js static export,
+renders `firebase.json`, and deploys Firebase Hosting. Use
+`sh scripts/deploy-all.sh --backend-only --confirm` or
+`sh scripts/deploy-all.sh --frontend-only --confirm` for one service.

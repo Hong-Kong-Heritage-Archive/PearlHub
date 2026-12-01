@@ -1,6 +1,13 @@
 #!/usr/bin/env sh
 set -eu
 
+if [ -z "${GCP_PROJECT_ID:-}" ] && [ -f ".env.gcp" ]; then
+  set -a
+  # shellcheck disable=SC1091
+  . ./.env.gcp
+  set +a
+fi
+
 if [ "${1:-}" = "--build-only" ]; then
   docker buildx build \
     --platform linux/amd64 \

@@ -1,0 +1,6 @@
+{
+  "projects": {
+    "default": "<FIREBASE_PROJECT_ID>",
+    "staging": "<FIREBASE_STAGING_PROJECT_ID>"
+  }
+}

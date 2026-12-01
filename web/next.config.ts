@@ -1,10 +1,8 @@
 import type { NextConfig } from "next";
 
-module.exports = {
-  allowedDevOrigins: ['192.168.1.247'],
-}
-
 const nextConfig: NextConfig = {
+  output: "export",
+  allowedDevOrigins: ["192.168.1.247"],
   experimental: {
     agentUpgrade: "security",
   },

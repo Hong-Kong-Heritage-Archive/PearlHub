@@ -1,3 +1,7 @@
+
+import { buildPearlHubApiUrl } from "./api-config";
+import { getCurrentFirebaseIdToken, notifyFirebaseAuthenticationRejected } from "./firebase-auth";
+
 export type ArtifactVisibility = "public" | "private" | "unlisted";
 export type ArtifactSort = "createdAt" | "updatedAt" | "name";
 export type ArtifactOrder = "asc" | "desc";
@@ -61,10 +65,6 @@ export async function requestArtifacts(
   cursor: string | null,
   signal: AbortSignal,
 ): Promise<ArtifactDiscoveryPage> {
-  const baseUrl = process.env.NEXT_PUBLIC_PEARLHUB_API_BASE_URL;
-  if (!baseUrl?.trim()) {
-    throw new DiscoveryRequestError("The PearlHub API base URL is not configured.", 0);
-  }
   const headers = new Headers({ Accept: "application/json" });
   let token: string | null;
   try {
@@ -74,7 +74,7 @@ export async function requestArtifacts(
     throw new DiscoveryRequestError("Your Firebase session could not be refreshed. Sign in again.", 401);
   }
   if (token?.trim()) headers.set("Authorization", `Bearer ${token}`);
-  const response = await fetch(buildDiscoveryUrl(baseUrl, filters, cursor), {
+  const response = await fetch(buildDiscoveryUrl(process.env.NEXT_PUBLIC_PEARLHUB_API_BASE_URL ?? "", filters, cursor), {
     headers,
     signal,
   });
@@ -105,6 +105,7 @@ export async function requestArtifacts(
 }
 
 function buildArtifactsEndpointUrl(baseUrl: string): URL {
+  if (!baseUrl.trim()) return buildPearlHubApiUrl("/artifacts");
   let url: URL;
   try {
     url = new URL(baseUrl);
@@ -163,4 +164,3 @@ function isVisibility(value: unknown): value is ArtifactVisibility {
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
-import { getCurrentFirebaseIdToken, notifyFirebaseAuthenticationRejected } from "./firebase-auth";
