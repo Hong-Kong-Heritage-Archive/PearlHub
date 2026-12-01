@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseDevelopmentCorsOrigins } from "../../src/http/development-cors.js";
+import { parseCorsOrigins, parseDevelopmentCorsOrigins } from "../../src/http/development-cors.js";
 
 describe("parseDevelopmentCorsOrigins", () => {
   it("defaults to the local Next.js development origins", () => {
@@ -7,6 +7,20 @@ describe("parseDevelopmentCorsOrigins", () => {
       "http://localhost:3000",
       "http://127.0.0.1:3000",
     ]);
+  });
+
+  describe("parseCorsOrigins", () => {
+    it("uses exact production origins and the production variable name in errors", () => {
+      expect(parseCorsOrigins(
+        "https://pearlhub-staging.web.app, https://dllm-libray.web.app",
+        "PEARLHUB_CORS_ORIGINS",
+      )).toEqual([
+        "https://pearlhub-staging.web.app",
+        "https://dllm-libray.web.app",
+      ]);
+      expect(() => parseCorsOrigins("ftp://example.test", "PEARLHUB_CORS_ORIGINS"))
+        .toThrow("PEARLHUB_CORS_ORIGINS");
+    });
   });
 
   it("normalizes and deduplicates configured origins", () => {

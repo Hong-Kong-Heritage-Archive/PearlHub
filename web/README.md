@@ -108,7 +108,9 @@ From this directory, `npm run lint`, `npm run typecheck`, `npm test`, and `npm r
 ## Combined backend and frontend deployment
 
 From the repository root, use the existing `.env.gcp` for GCP/Cloud Run values
-and `web/.env.local` for the public Firebase web configuration:
+and `web/.env` for the public Firebase web configuration. `web/.env.local`
+may contain localhost development overrides and is not the combined deployment
+default.
 
 ```sh
 npm run deploy:all:dry-run

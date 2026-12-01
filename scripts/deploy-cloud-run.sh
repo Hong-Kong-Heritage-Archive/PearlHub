@@ -79,13 +79,23 @@ if [ "${CONFIRM_CLOUD_RUN_DEPLOY:-0}" != "1" ]; then
   exit 3
 fi
 
+ENV_VARS_FILE="$(mktemp "${TMPDIR:-/tmp}/pearlhub-env-vars.XXXXXX")"
+trap 'rm -f "$ENV_VARS_FILE"' EXIT HUP INT TERM
+printf 'NODE_ENV: "production"\n' > "$ENV_VARS_FILE"
+printf 'PEARLHUB_AUTH_MODE: "firebase"\n' >> "$ENV_VARS_FILE"
+printf 'FIREBASE_PROJECT_ID: "%s"\n' "$FIREBASE_PROJECT_ID" >> "$ENV_VARS_FILE"
+printf 'PEARLHUB_CORS_ORIGINS: "%s"\n' "${PEARLHUB_CORS_ORIGINS:-https://$FIREBASE_PROJECT_ID.web.app,https://$FIREBASE_PROJECT_ID.firebaseapp.com}" >> "$ENV_VARS_FILE"
+printf 'PG_POOL_MAX: "%s"\n' "${PG_POOL_MAX:-10}" >> "$ENV_VARS_FILE"
+printf 'PG_IDLE_TIMEOUT_MS: "%s"\n' "${PG_IDLE_TIMEOUT_MS:-30000}" >> "$ENV_VARS_FILE"
+printf 'PG_CONNECTION_TIMEOUT_MS: "%s"\n' "${PG_CONNECTION_TIMEOUT_MS:-10000}" >> "$ENV_VARS_FILE"
+
 gcloud run deploy "$CLOUD_RUN_SERVICE" \
   --project "$GCP_PROJECT_ID" \
   --region "$GCP_REGION" \
   --image "$IMAGE" \
   --platform managed \
   --service-account "$CLOUD_RUN_RUNTIME_SERVICE_ACCOUNT" \
-  --set-env-vars "NODE_ENV=production,PEARLHUB_AUTH_MODE=firebase,FIREBASE_PROJECT_ID=$FIREBASE_PROJECT_ID,PG_POOL_MAX=${PG_POOL_MAX:-10},PG_IDLE_TIMEOUT_MS=${PG_IDLE_TIMEOUT_MS:-30000},PG_CONNECTION_TIMEOUT_MS=${PG_CONNECTION_TIMEOUT_MS:-10000}" \
+  --env-vars-file "$ENV_VARS_FILE" \
   --set-secrets "DATABASE_URL=$CLOUD_SQL_DATABASE_URL_SECRET:latest" \
   --add-cloudsql-instances "$CLOUD_SQL_INSTANCE" \
   --port 8080
