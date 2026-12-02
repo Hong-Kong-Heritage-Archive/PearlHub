@@ -58,6 +58,26 @@ To use another backend origin, set the same variable to that origin. If it is in
 
 The value is a public API origin/base path, not a credential. In development mode, the backend allows the default frontend origins `http://localhost:3000` and `http://127.0.0.1:3000`. Set `PEARLHUB_DEV_CORS_ORIGINS` in the backend environment to a comma-separated list of exact HTTP(S) origins if your frontend uses another origin. This allowlist is enabled only in development; the UI calls the configured API directly and does not proxy requests.
 
+For Firebase Hosting deployments, leave `NEXT_PUBLIC_PEARLHUB_API_BASE_URL` unset or empty. The browser then uses `<hosting-origin>/api/v1`, with Firebase Hosting forwarding `/api/**` to Cloud Run.
+
+## Staging browser tests
+
+The Playwright suite targets the existing staging deployment and does not deploy or migrate anything:
+
+```sh
+cd web
+npm ci
+npx playwright install chromium
+PEARLHUB_E2E_BASE_URL=https://pearlhub-staging.web.app \
+PEARLHUB_E2E_OWNER_EMAIL="<staging owner>" \
+PEARLHUB_E2E_OWNER_PASSWORD="<staging password>" \
+PEARLHUB_E2E_SECOND_USER_EMAIL="<staging second user>" \
+PEARLHUB_E2E_SECOND_USER_PASSWORD="<staging password>" \
+npm run test:e2e
+```
+
+Set `PEARLHUB_E2E_ARTIFACT_ID` and `PEARLHUB_E2E_VERSION` when reusable staging fixtures are available. Never commit credentials or ID tokens. GitHub Actions stores them in repository secrets and runs the dedicated `Staging browser acceptance` workflow.
+
 ## Supported features and limitations
 
 - Search by Artifact name or slug, repeated tag filters, sort field/direction, visibility narrowing, and page-size controls.

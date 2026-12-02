@@ -137,7 +137,7 @@ require_backend_env() {
 
 require_frontend_env() {
   missing=""
-  for name in NEXT_PUBLIC_FIREBASE_API_KEY NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN NEXT_PUBLIC_FIREBASE_PROJECT_ID NEXT_PUBLIC_FIREBASE_APP_ID NEXT_PUBLIC_PEARLHUB_API_BASE_URL; do
+  for name in NEXT_PUBLIC_FIREBASE_API_KEY NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN NEXT_PUBLIC_FIREBASE_PROJECT_ID NEXT_PUBLIC_FIREBASE_APP_ID; do
     eval "value=\${$name:-}"
     if [ -z "$value" ]; then
       missing="${missing}${missing:+, }$name"
@@ -149,8 +149,8 @@ require_frontend_env() {
   fi
 
   case "$NEXT_PUBLIC_PEARLHUB_API_BASE_URL" in
-    http://localhost:*|http://127.0.0.1:*|http://0.0.0.0:*)
-      echo "NEXT_PUBLIC_PEARLHUB_API_BASE_URL must be the deployed HTTPS Cloud Run URL, not localhost." >&2
+    http://localhost:*|http://127.0.0.1:*|http://0.0.0.0:*|https://localhost:*|https://127.0.0.1:*|https://0.0.0.0:*)
+      echo "NEXT_PUBLIC_PEARLHUB_API_BASE_URL must be empty for Firebase Hosting deployment; localhost is for local development only." >&2
       exit 2
       ;;
   esac
@@ -190,8 +190,8 @@ fi
 
 plan_frontend() {
   echo "  - Frontend: npm ci, lint, typecheck, tests, Next.js static build"
-  echo "  - Frontend: render firebase.json for $CLOUD_RUN_SERVICE in $GCP_REGION"
-  echo "  - Frontend: firebase deploy --only hosting:pearlhub --project $GCP_PROJECT_ID"
+  echo "  - Frontend: render firebase.json for ${CLOUD_RUN_SERVICE:-<Cloud Run service>} in ${GCP_REGION:-<region>}"
+  echo "  - Frontend: firebase deploy --only hosting:pearlhub --project ${GCP_PROJECT_ID:-<GCP project>}"
 }
 
 plan_backend() {

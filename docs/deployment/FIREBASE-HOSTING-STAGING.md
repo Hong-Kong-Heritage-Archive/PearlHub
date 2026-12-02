@@ -10,14 +10,65 @@
 
 ## Verified local baseline
 
-- Current implementation branch starts from `main` HEAD `78753bb`.
+- Current implementation branch starts from `main` HEAD `e1409ff0a59062b2231d966bde661ff18fb802c9`.
 - Static export build: verified.
-- Frontend tests: 67 passed.
-- Frontend typecheck: verified.
-- Browser static fallback: direct navigation to `/artifacts/<id>/versions/<semver>` rendered the Published Version shell locally.
-- GCP access: the active account could not list the configured `notechain-50785` Cloud Run resources due permission denied.
-- Firebase CLI: accessible, but no PearlHub project or Hosting site could be identified.
-- Live deployment and browser E2E: **BLOCKED**.
+- Earlier live deployment and browser E2E claims remain historical until an acceptance run is executed.
+
+The current staging site is:
+
+- [https://pearlhub-staging.web.app/](https://pearlhub-staging.web.app/)
+
+Browser API requests use same-origin `/api/v1`. Firebase Hosting rewrites `/api/**` to the verified Hono Cloud Run service. Do not configure `NEXT_PUBLIC_PEARLHUB_API_BASE_URL` for a Hosting build; it is reserved for deliberately configured local or external cross-origin development. An unset or empty value is the required Hosting behavior.
+
+## Automated E2E
+
+The dedicated `.github/workflows/staging-e2e.yml` workflow:
+
+- Runs only against an already deployed staging site.
+- Does not deploy application code or run database migrations.
+- Requires dedicated staging owner and second-user credentials.
+- Uses Playwright Chromium and publishes the HTML report as an artifact.
+- Uploads screenshots and traces only on failure and does not intentionally log credentials or tokens.
+
+Required secrets:
+
+- `PEARLHUB_E2E_OWNER_EMAIL`
+- `PEARLHUB_E2E_OWNER_PASSWORD`
+- `PEARLHUB_E2E_SECOND_USER_EMAIL`
+- `PEARLHUB_E2E_SECOND_USER_PASSWORD`
+
+Optional repository variables:
+
+- `PEARLHUB_STAGING_URL` (defaults to `https://pearlhub-staging.web.app/`)
+- `PEARLHUB_E2E_ARTIFACT_ID`
+- `PEARLHUB_E2E_VERSION`
+
+Provision two Firebase Email/Password accounts explicitly in the staging Firebase project. Provision a reusable public or unlisted fixture Artifact and Version owned by the owner account if dynamic route and publish coverage is required.
+
+Run the workflow manually from the GitHub Actions **Staging browser acceptance** entry. It does not deploy code and must only be triggered after the staging deployment is ready.
+
+Local execution:
+
+```sh
+cd web
+npm ci
+npx playwright install chromium
+PEARLHUB_E2E_BASE_URL=https://pearlhub-staging.web.app \
+PEARLHUB_E2E_OWNER_EMAIL="<staging owner>" \
+PEARLHUB_E2E_OWNER_PASSWORD="<staging password>" \
+PEARLHUB_E2E_SECOND_USER_EMAIL="<staging second user>" \
+PEARLHUB_E2E_SECOND_USER_PASSWORD="<staging password>" \
+PEARLHUB_E2E_ARTIFACT_ID="<fixture artifact id>" \
+PEARLHUB_E2E_VERSION="<fixture semver>" \
+npm run test:e2e
+```
+
+## Remaining manual acceptance
+
+- Google sign-in remains a manual check if popup automation is restricted by browser or provider policy.
+- Verify the Hosting service identity can invoke private Cloud Run through the existing least-privilege IAM binding.
+- For rewrite failures, check Hosting logs and Cloud Run logs without printing Authorization headers or ID tokens.
+- Temporary E2E Drafts must be deleted when possible; do not add cleanup that targets records outside dedicated E2E data.
 
 ## Required owner configuration
 
