@@ -2,7 +2,7 @@
 set -eu
 
 ENV_FILE=".env.gcp"
-FRONTEND_ENV_FILE="web/.env.local"
+FRONTEND_ENV_FILE="web/.env"
 MODE="deploy"
 BACKEND_ONLY=0
 FRONTEND_ONLY=0
@@ -15,7 +15,7 @@ Usage: sh scripts/deploy-all.sh [options]
 
 Options:
   --env-file PATH           Backend GCP env file (default: .env.gcp)
-  --frontend-env-file PATH  Frontend public env file (default: web/.env.local)
+  --frontend-env-file PATH  Frontend public env file (default: web/.env)
   --build-only              Build backend and frontend without pushing or deploying
   --dry-run                 Print the deployment plan without running it
   --backend-only            Deploy only Cloud Run
@@ -137,7 +137,7 @@ require_backend_env() {
 
 require_frontend_env() {
   missing=""
-  for name in NEXT_PUBLIC_FIREBASE_API_KEY NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN NEXT_PUBLIC_FIREBASE_PROJECT_ID NEXT_PUBLIC_FIREBASE_APP_ID; do
+  for name in NEXT_PUBLIC_FIREBASE_API_KEY NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN NEXT_PUBLIC_FIREBASE_PROJECT_ID NEXT_PUBLIC_FIREBASE_APP_ID NEXT_PUBLIC_PEARLHUB_API_BASE_URL; do
     eval "value=\${$name:-}"
     if [ -z "$value" ]; then
       missing="${missing}${missing:+, }$name"
@@ -147,6 +147,13 @@ require_frontend_env() {
     echo "Missing frontend environment variables: $missing" >&2
     exit 2
   fi
+
+  case "$NEXT_PUBLIC_PEARLHUB_API_BASE_URL" in
+    http://localhost:*|http://127.0.0.1:*|http://0.0.0.0:*)
+      echo "NEXT_PUBLIC_PEARLHUB_API_BASE_URL must be the deployed HTTPS Cloud Run URL, not localhost." >&2
+      exit 2
+      ;;
+  esac
 }
 
 if [ "$FRONTEND_ONLY" -ne 1 ]; then
@@ -206,6 +213,11 @@ if [ "$MODE" = "build" ]; then
   if [ "$BACKEND_ONLY" -ne 1 ]; then
     cd web
     npm ci
+    NEXT_PUBLIC_FIREBASE_API_KEY="$NEXT_PUBLIC_FIREBASE_API_KEY" \
+    NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN="$NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN" \
+    NEXT_PUBLIC_FIREBASE_PROJECT_ID="$NEXT_PUBLIC_FIREBASE_PROJECT_ID" \
+    NEXT_PUBLIC_FIREBASE_APP_ID="$NEXT_PUBLIC_FIREBASE_APP_ID" \
+    NEXT_PUBLIC_PEARLHUB_API_BASE_URL="$NEXT_PUBLIC_PEARLHUB_API_BASE_URL" \
     npm run build
   fi
   exit 0
@@ -231,6 +243,11 @@ fi
 if [ "$BACKEND_ONLY" -ne 1 ]; then
   cd web
   npm ci
+  NEXT_PUBLIC_FIREBASE_API_KEY="$NEXT_PUBLIC_FIREBASE_API_KEY" \
+  NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN="$NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN" \
+  NEXT_PUBLIC_FIREBASE_PROJECT_ID="$NEXT_PUBLIC_FIREBASE_PROJECT_ID" \
+  NEXT_PUBLIC_FIREBASE_APP_ID="$NEXT_PUBLIC_FIREBASE_APP_ID" \
+  NEXT_PUBLIC_PEARLHUB_API_BASE_URL="$NEXT_PUBLIC_PEARLHUB_API_BASE_URL" \
   npm run build
   cd ..
 

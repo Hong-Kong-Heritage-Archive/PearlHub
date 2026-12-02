@@ -3,7 +3,10 @@ const defaultDevelopmentCorsOrigins = [
   "http://127.0.0.1:3000",
 ];
 
-export function parseDevelopmentCorsOrigins(value: string | undefined): string[] {
+export function parseCorsOrigins(
+  value: string | undefined,
+  variableName = "PEARLHUB_CORS_ORIGINS",
+): string[] {
   const origins = value === undefined
     ? defaultDevelopmentCorsOrigins
     : value.split(",").map((origin) => origin.trim()).filter(Boolean);
@@ -14,7 +17,7 @@ export function parseDevelopmentCorsOrigins(value: string | undefined): string[]
     try {
       parsed = new URL(origin);
     } catch {
-      throw new Error("PEARLHUB_DEV_CORS_ORIGINS must be a comma-separated list of HTTP(S) origins.");
+      throw new Error(`${variableName} must be a comma-separated list of HTTP(S) origins.`);
     }
     if (
       !["http:", "https:"].includes(parsed.protocol)
@@ -24,10 +27,14 @@ export function parseDevelopmentCorsOrigins(value: string | undefined): string[]
       || parsed.search !== ""
       || parsed.hash !== ""
     ) {
-      throw new Error("PEARLHUB_DEV_CORS_ORIGINS must contain HTTP(S) origins without paths or credentials.");
+      throw new Error(`${variableName} must contain HTTP(S) origins without paths or credentials.`);
     }
     normalized.add(parsed.origin);
   }
 
   return [...normalized];
+}
+
+export function parseDevelopmentCorsOrigins(value: string | undefined): string[] {
+  return parseCorsOrigins(value, "PEARLHUB_DEV_CORS_ORIGINS");
 }

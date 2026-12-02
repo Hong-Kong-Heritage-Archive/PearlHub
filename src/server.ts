@@ -1,7 +1,7 @@
 import { serve } from "@hono/node-server";
 import { MemoryArtifactContentStore } from "./adapters/content-store.js";
 import { resolveServerAuthenticationConfig } from "./authentication-config.js";
-import { parseDevelopmentCorsOrigins } from "./http/development-cors.js";
+import { parseCorsOrigins, parseDevelopmentCorsOrigins } from "./http/development-cors.js";
 import { createPostgresRuntime, requireDatabaseUrl } from "./runtime.js";
 
 const environment = process.env.NODE_ENV ?? "development";
@@ -15,7 +15,9 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) {
 
 const corsOrigins = environment === "development"
   ? parseDevelopmentCorsOrigins(process.env.PEARLHUB_DEV_CORS_ORIGINS)
-  : undefined;
+  : process.env.PEARLHUB_CORS_ORIGINS === undefined
+    ? undefined
+    : parseCorsOrigins(process.env.PEARLHUB_CORS_ORIGINS, "PEARLHUB_CORS_ORIGINS");
 
 const runtime = await createPostgresRuntime({
   databaseUrl: requireDatabaseUrl(),
