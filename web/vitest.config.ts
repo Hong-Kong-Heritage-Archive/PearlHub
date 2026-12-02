@@ -6,6 +6,7 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     setupFiles: ["./tests/setup.ts"],
-    restoreMocks: true
+    restoreMocks: true,
+    exclude: ["e2e/**", "playwright-report/**", "node_modules/**"],
   }
 });

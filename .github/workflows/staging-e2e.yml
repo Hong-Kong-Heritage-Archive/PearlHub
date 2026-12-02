@@ -1,0 +1,59 @@
+name: Staging browser acceptance
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  staging-e2e:
+    name: Run staged browser E2E
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PEARLHUB_E2E_BASE_URL: ${{ vars.PEARLHUB_STAGING_URL || 'https://pearlhub-staging.web.app/' }}
+      PEARLHUB_E2E_OWNER_EMAIL: ${{ secrets.PEARLHUB_E2E_OWNER_EMAIL }}
+      PEARLHUB_E2E_OWNER_PASSWORD: ${{ secrets.PEARLHUB_E2E_OWNER_PASSWORD }}
+      PEARLHUB_E2E_SECOND_USER_EMAIL: ${{ secrets.PEARLHUB_E2E_SECOND_USER_EMAIL }}
+      PEARLHUB_E2E_SECOND_USER_PASSWORD: ${{ secrets.PEARLHUB_E2E_SECOND_USER_PASSWORD }}
+      PEARLHUB_E2E_ARTIFACT_ID: ${{ vars.PEARLHUB_E2E_ARTIFACT_ID }}
+      PEARLHUB_E2E_VERSION: ${{ vars.PEARLHUB_E2E_VERSION }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Validate staging test configuration
+        run: |
+          test -n "$PEARLHUB_E2E_OWNER_EMAIL" || { echo "Missing PEARLHUB_E2E_OWNER_EMAIL secret."; exit 2; }
+          test -n "$PEARLHUB_E2E_OWNER_PASSWORD" || { echo "Missing PEARLHUB_E2E_OWNER_PASSWORD secret."; exit 2; }
+          test -n "$PEARLHUB_E2E_SECOND_USER_EMAIL" || { echo "Missing PEARLHUB_E2E_SECOND_USER_EMAIL secret."; exit 2; }
+          test -n "$PEARLHUB_E2E_SECOND_USER_PASSWORD" || { echo "Missing PEARLHUB_E2E_SECOND_USER_PASSWORD secret."; exit 2; }
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: web
+        run: npm ci
+
+      - name: Install Playwright Chromium
+        working-directory: web
+        run: npx playwright install --with-deps chromium
+
+      - name: Run staging browser acceptance
+        working-directory: web
+        run: npm run test:e2e
+
+      - name: Upload Playwright report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: web/playwright-report
+          if-no-files-found: ignore
