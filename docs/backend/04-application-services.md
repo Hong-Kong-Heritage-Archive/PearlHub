@@ -78,6 +78,30 @@ Rules:
 - an absent resolution is an empty history; do not calculate or persist a resolution during GET
 - do not return target Artifact metadata
 
+## PortableBundle
+
+Input:
+
+- optional authenticated actor ID
+- exact source Artifact ID and SemVer
+- exact persisted resolution run ID
+
+Rules:
+
+- verify the run belongs to the source Artifact Version
+- reconstruct and verify the persisted direct-dependency manifest
+- verify exact target Artifact Version IDs, SemVer ranges and content hashes
+- authorize source and dependency reads
+- detect nested dependency declarations and reject the unsupported
+  transitive-composition request
+- generate no archive if any required content or access check fails
+- never invoke dependency resolution or mutate resolution history
+
+ZIP construction belongs to a provider-neutral application-facing export port
+and a framework-neutral Infrastructure adapter. The bundle contains
+`pearl.yaml`, canonical source Skill Markdown, source Knowledge files and exact
+direct-dependency Skill/Knowledge content.
+
 ## ForkArtifact
 
 Input:

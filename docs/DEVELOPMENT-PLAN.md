@@ -247,6 +247,21 @@ The next development increment is a coordinated catch-up against the Backend cap
 
 **Local implementation status:** Frontend sign-in/session UI and backend token verification/identity mapping are implemented on the feature branch. Production Firebase project configuration and live end-to-end verification remain pending.
 
+#### A4 — Composition, Portable Bundle and Public AI access
+
+- Implemented: exact direct-dependency resolution runs and their immutable
+  manifest metadata are existing capabilities.
+- Implemented: downloadable ZIP Portable Bundles use an explicitly selected
+  resolution run and do not invoke dependency resolution during export.
+- Implemented: public active Artifacts expose canonical Skill Markdown and
+  exact public composition manifests; private, unlisted and tombstoned content
+  remains non-public.
+- The bundle format is direct-dependency-only in this increment. A source or
+  resolved dependency with nested declarations is rejected rather than
+  silently omitting transitive content.
+- Public URLs are exact Artifact Version URLs. Re-export or re-share must use
+  an explicit resolution run rather than mutable `latest`.
+
 **Acceptance:**
 - Sign-in, sign-out, token refresh/expiry and unauthenticated UI states work.
 - The API identifies the same internal PearlHub user across requests.

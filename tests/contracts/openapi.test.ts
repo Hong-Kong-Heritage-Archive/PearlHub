@@ -239,6 +239,22 @@ describe("canonical OpenAPI contract", () => {
       "sourceArtifactVersionId",
     ]);
 
+    const bundleExport = canonicalDocument.paths[
+      "/api/v1/artifacts/{artifactId}/versions/{version}/exports/{runId}/bundle.zip"
+    ]?.get;
+    const publicSkill = canonicalDocument.paths[
+      "/api/v1/artifacts/{artifactId}/versions/{version}/skill.md"
+    ]?.get;
+    const publicManifest = canonicalDocument.paths[
+      "/api/v1/artifacts/{artifactId}/versions/{version}/manifest/{runId}"
+    ]?.get;
+    expect(bundleExport?.security).toEqual([{}, { BearerAuth: [] }]);
+    expect(bundleExport?.responses?.["200"]?.content).toHaveProperty("application/zip");
+    expect(publicSkill?.security).toEqual([{}]);
+    expect(publicSkill?.responses?.["200"]?.content).toHaveProperty("text/markdown");
+    expect(publicManifest?.security).toEqual([{}]);
+    expect(publicManifest?.responses?.["200"]?.content).toHaveProperty("application/json");
+
     expect(compatibility?.operationId).toBe("getArtifactVersionCompatibilityReports");
     expect(compatibility?.security).toEqual([{}, { BearerAuth: [] }]);
     expect(compatibility?.responses).toHaveProperty("200");

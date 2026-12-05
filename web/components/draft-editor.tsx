@@ -4,6 +4,16 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
 import { createDraft, DraftRequestError, getDraft, publishDraft, updateDraft, type Draft, type DraftContent, type DraftInput } from "../lib/drafts";
+import {
+  validateArtifactId,
+  validateInstructions,
+  validateKnowledgePath,
+  validateName,
+  validateSemVerRange,
+  validateSlug,
+  validateTag,
+  validateVisibility,
+} from "../lib/form-validation";
 
 interface DraftEditorProps {
   draftId?: string;
@@ -101,6 +111,21 @@ export default function DraftEditor({ draftId }: DraftEditorProps) {
     event.preventDefault();
     await perform(async () => {
       const input = currentInput();
+      const validationError =
+        validateName(input.name)
+        ?? validateSlug(input.slug)
+        ?? validateVisibility(input.visibility)
+        ?? validateInstructions(input.content.instructions)
+        ?? input.content.knowledgeFiles.map((file) => validateKnowledgePath(file.path) ?? (!file.content.trim() ? "Knowledge file content is required." : null)).find(Boolean)
+        ?? (() => {
+          const paths = input.content.knowledgeFiles.map((file) => file.path.trim().replaceAll("\\", "/").replace(/\/+/g, "/").toLocaleLowerCase("en-US"));
+          return new Set(paths).size === paths.length ? null : "Knowledge file paths must be unique.";
+        })()
+        ?? input.content.dependencies.map((dependency) =>
+          validateArtifactId(dependency.targetArtifactId) ?? validateSemVerRange(dependency.declaredRange)).find(Boolean)
+        ?? input.content.tags?.map(validateTag).find((value) => value !== null)
+        ?? null;
+      if (validationError) throw new DraftRequestError(validationError, 400, "INVALID_REQUEST");
       if (!draft) {
         const created = await createDraft(input);
         loadIntoForm(created);

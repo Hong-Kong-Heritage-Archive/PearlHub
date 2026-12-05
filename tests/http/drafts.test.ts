@@ -273,6 +273,51 @@ describe("Draft and published-version HTTP routes", () => {
     expect(drafts.createWorkCopy).toHaveBeenCalledWith({ actorId: "owner-id", artifactId: "artifact-id", version: "0.1.0" });
   });
 
+  it("returns a specific validation error for uppercase or camel-case slugs", async () => {
+    const { app, drafts } = makeApp();
+    const response = await app.request("/api/v1/drafts", {
+      method: "POST",
+      headers: { authorization: "Bearer owner-token", "content-type": "application/json" },
+      body: JSON.stringify({
+        name: "Book Shelf Scan to CSV",
+        slug: "ShelfScanCSV",
+        visibility: "public",
+        content: { instructions: "Catalog shelves.", knowledgeFiles: [], dependencies: [], tags: ["book"] },
+      }),
+    });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({
+      error: {
+        code: "INVALID_REQUEST",
+        message: "Slug must use lowercase letters, numbers, and single hyphens.",
+      },
+    });
+    expect(drafts.create).not.toHaveBeenCalled();
+  });
+
+  it("rejects unsupported GitHub import URLs before calling the application service", async () => {
+    const { app, drafts } = makeApp();
+    const response = await app.request("/api/v1/imports/github", {
+      method: "POST",
+      headers: { authorization: "Bearer owner-token", "content-type": "application/json" },
+      body: JSON.stringify({
+        sourceType: "github",
+        name: "Imported",
+        slug: "imported",
+        visibility: "private",
+        sourceUrl: "https://example.com/SKILL.md",
+      }),
+    });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({
+      error: {
+        code: "INVALID_REQUEST",
+        message: "Only an HTTPS raw.githubusercontent.com URL is supported.",
+      },
+    });
+    expect(drafts.create).not.toHaveBeenCalled();
+  });
+
   it("rejects owner fields and invalid content before calling the application service", async () => {
     const { app, drafts } = makeApp();
     const response = await app.request("/api/v1/drafts", {

@@ -6,8 +6,12 @@ import {
   getPublishedVersion,
   getVersionDependencies,
   resolveVersionDependencies,
+  downloadPortableBundle,
+  getPublicSkillUrl,
+  getPublicManifestUrl,
   DraftRequestError,
   type ArtifactVersionDependencies,
+  type DependencyResolutionRun,
   type PublishedVersion,
 } from "../lib/drafts";
 import {
@@ -41,6 +45,7 @@ export default function Playground({ artifactId, version }: { artifactId: string
   const [source, setSource] = useState<PublishedVersion | null>(null);
   const [dependencyHistory, setDependencyHistory] = useState<ArtifactVersionDependencies | null>(null);
   const [prepared, setPrepared] = useState<PreparedLaunch | null>(null);
+  const [resolution, setResolution] = useState<DependencyResolutionRun | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [handoffMessage, setHandoffMessage] = useState<HandoffMessage | null>(null);
@@ -59,6 +64,7 @@ export default function Playground({ artifactId, version }: { artifactId: string
     setSource(null);
     setDependencyHistory(null);
     setPrepared(null);
+    setResolution(null);
 
     try {
       const [published, history] = await Promise.all([
@@ -76,6 +82,7 @@ export default function Playground({ artifactId, version }: { artifactId: string
 
       const resolution = await resolveVersionDependencies(artifactId, version, controller.signal);
       if (currentRequestId !== requestId.current) return;
+      setResolution(resolution);
       const resolvedDependencies = await Promise.all(resolution.dependencies.map(async (manifest) => ({
         manifest,
         published: await getPublishedVersion(
@@ -145,6 +152,38 @@ export default function Playground({ artifactId, version }: { artifactId: string
         kind: "error",
         text: "Clipboard access failed. The complete Launch Package remains visible below for manual selection and copying.",
       });
+    }
+  }
+
+  async function downloadBundle() {
+    if (!resolution) return;
+    try {
+      const downloaded = await downloadPortableBundle(artifactId, version, resolution.runId);
+      const objectUrl = URL.createObjectURL(downloaded.blob);
+      const link = document.createElement("a");
+      link.href = objectUrl;
+      link.download = downloaded.filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 0);
+      setHandoffMessage({ kind: "status", text: "Portable Bundle download started using the selected locked resolution run." });
+    } catch (error: unknown) {
+      setHandoffMessage({
+        kind: "error",
+        text: error instanceof DraftRequestError
+          ? `Portable Bundle download failed: ${error.message}`
+          : "Portable Bundle download failed. No partial archive was downloaded.",
+      });
+    }
+  }
+
+  async function copyUrl(url: string, label: string) {
+    try {
+      await navigator.clipboard.writeText(url);
+      setHandoffMessage({ kind: "status", text: `${label} copied.` });
+    } catch {
+      setHandoffMessage({ kind: "error", text: `${label} could not be copied. Select and copy the URL manually.` });
     }
   }
 
@@ -248,6 +287,27 @@ export default function Playground({ artifactId, version }: { artifactId: string
             <p>Direct dependencies: {prepared.launchPackage.manifest.resolution.dependencies.length}</p>
             <p>Resolution run: <code>{prepared.launchPackage.manifest.resolution.runId}</code></p>
             <p>Manifest hash: <code>{prepared.launchPackage.manifest.resolution.manifestHash}</code></p>
+            <div className="create-actions">
+              <button className="secondary-button" type="button" onClick={() => void downloadBundle()}>
+                Download Portable Bundle
+              </button>
+            </div>
+            {source?.artifact.visibility === "public" && resolution && (
+              <div>
+                <h3>Public AI Access</h3>
+                <p><strong>Raw Skill URL:</strong> <code>{getPublicSkillUrl(artifactId, version)}</code></p>
+                <button className="secondary-button" type="button"
+                  onClick={() => void copyUrl(getPublicSkillUrl(artifactId, version), "Raw Skill URL")}>
+                  Copy Raw Skill URL
+                </button>
+                <p><strong>Manifest URL:</strong> <code>{getPublicManifestUrl(artifactId, version, resolution.runId)}</code></p>
+                <button className="secondary-button" type="button"
+                  onClick={() => void copyUrl(getPublicManifestUrl(artifactId, version, resolution.runId), "Manifest URL")}>
+                  Copy Manifest URL
+                </button>
+                <p className="field-help">AI URL retrieval depends on provider capabilities. These URLs are exact, version-pinned public links.</p>
+              </div>
+            )}
             {prepared.launchPackage.manifest.resolution.dependencies.length
               ? <ol>{prepared.launchPackage.manifest.resolution.dependencies.map((dependency) => (
                 <li key={dependency.dependencyId}>

@@ -35,6 +35,9 @@ system.
 | PATCH | `/artifacts/{artifactId}` | Owner-only partial metadata update; currently visibility only |
 | POST | `/artifacts/{artifactId}/versions/{version}/work-copy` | Create the owner's editable Draft from a version |
 | POST | `/artifacts/{artifactId}/clone` | Create an owner-bound Draft from an exact readable Version without lineage |
+| GET | `/artifacts/{artifactId}/versions/{version}/exports/{runId}/bundle.zip` | Download a locked direct-dependency ZIP Bundle |
+| GET | `/artifacts/{artifactId}/versions/{version}/skill.md` | Public canonical Skill Markdown for an active public Artifact |
+| GET | `/artifacts/{artifactId}/versions/{version}/manifest/{runId}` | Public exact composition manifest for an active public source and dependencies |
 
 The first publish stores the Artifact, complete content snapshot, dependency
 declarations, discovery projection, and consumed Draft in one PostgreSQL

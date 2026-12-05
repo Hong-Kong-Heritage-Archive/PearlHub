@@ -4,9 +4,15 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
 import { createImportDraft, DraftRequestError, type ArtifactVisibility } from "../lib/drafts";
+import {
+  validateName,
+  validatePastedContent,
+  validateRawGitHubUrl,
+  validateSlug,
+  validateVisibility,
+} from "../lib/form-validation";
 
 const maxContentBytes = 1_048_576;
-const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 export default function ImportForm() {
   const router = useRouter();
@@ -23,8 +29,13 @@ export default function ImportForm() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pendingRef.current) return;
-    if (!slugPattern.test(slug)) {
-      setError("Slug must use lowercase letters and numbers separated by single hyphens.");
+    const validationError =
+      validateName(name)
+      ?? validateSlug(slug)
+      ?? validateVisibility(visibility)
+      ?? (sourceType === "pasted" ? validatePastedContent(content, maxContentBytes) : validateRawGitHubUrl(sourceUrl));
+    if (validationError) {
+      setError(validationError);
       return;
     }
     if (sourceType === "pasted" && new TextEncoder().encode(content).byteLength > maxContentBytes) {

@@ -289,6 +289,37 @@ export async function resolveVersionDependencies(
   return readDependencyResolutionRun(response);
 }
 
+export async function downloadPortableBundle(
+  artifactId: string,
+  version: string,
+  runId: string,
+  signal?: AbortSignal,
+): Promise<{ blob: Blob; filename: string }> {
+  const response = await request(
+    `/artifacts/${encodeURIComponent(artifactId)}/versions/${encodeURIComponent(version)}/exports/${encodeURIComponent(runId)}/bundle.zip`,
+    "GET",
+    undefined,
+    signal,
+  );
+  if (!response.ok) throw await readError(response);
+  const blob = await response.blob();
+  const disposition = response.headers.get("Content-Disposition") ?? "";
+  const match = /filename="([^"]+)"/.exec(disposition);
+  return { blob, filename: match?.[1] ?? "pearl-bundle.zip" };
+}
+
+export function getPublicSkillUrl(artifactId: string, version: string): string {
+  return buildPearlHubApiUrl(
+    `/artifacts/${encodeURIComponent(artifactId)}/versions/${encodeURIComponent(version)}/skill.md`,
+  ).toString();
+}
+
+export function getPublicManifestUrl(artifactId: string, version: string, runId: string): string {
+  return buildPearlHubApiUrl(
+    `/artifacts/${encodeURIComponent(artifactId)}/versions/${encodeURIComponent(version)}/manifest/${encodeURIComponent(runId)}`,
+  ).toString();
+}
+
 export async function getArtifact(artifactId: string, signal?: AbortSignal): Promise<ArtifactMetadata> {
   const response = await request(`/artifacts/${encodeURIComponent(artifactId)}`, "GET", undefined, signal);
   return readArtifactMetadata(response);

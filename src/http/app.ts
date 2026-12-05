@@ -3,6 +3,7 @@ import { cors } from "hono/cors";
 import type { ListArtifactsService } from "../application/discovery.js";
 import type { ArtifactReadService, DeleteArtifactService, DraftWorkflow, DraftWorkflowService, ImportDraftService, UpdateArtifactMetadataService } from "../application/services.js";
 import type { SourceVersionDependencyResolution } from "../application/source-version-dependency-resolution.js";
+import type { PortableBundleService } from "../application/portable-bundle.js";
 import { parseArtifactDiscoveryQuery } from "../contracts/discovery.js";
 import { toArtifactDiscoveryResponse, toArtifactLineageResponse, toArtifactResponse, toCompatibilityReportResponse } from "../contracts/dto.js";
 import { DomainError } from "../domain/errors.js";
@@ -22,10 +23,10 @@ const artifactMetadataPatchSchema = z.object({
   .openapi("ArtifactMetadataPatch");
 
 const draftContentSchema = z.object({
-  instructions: z.string(),
-  knowledgeFiles: z.array(z.object({ path: z.string(), content: z.string() }).strict()),
+  instructions: z.string().trim().min(1),
+  knowledgeFiles: z.array(z.object({ path: z.string().trim().min(1), content: z.string().min(1) }).strict()),
   dependencies: z.array(z.object({ targetArtifactId: z.string().min(1), declaredRange: z.string() }).strict()),
-  tags: z.array(z.string()).optional(),
+  tags: z.array(z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(50)).max(10).optional(),
 }).strict().openapi("DraftContent");
 const draftInputSchema = z.object({
   name: z.string().trim().min(1).max(200),
@@ -126,6 +127,48 @@ const dependencyResolutionRunResponseSchema = z.object({
     resolvedAt: z.string().datetime(),
   }).strict()),
 }).strict().openapi("DependencyResolutionRun");
+
+const exportParams = z.object({
+  artifactId: z.string().min(1),
+  version: z.string().min(1),
+  runId: z.string().min(1),
+});
+const publicSkillParams = z.object({
+  artifactId: z.string().uuid(),
+  version: z.string().min(1),
+});
+const publicManifestParams = z.object({
+  artifactId: z.string().uuid(),
+  version: z.string().min(1),
+  runId: z.string().uuid(),
+});
+const publicManifestResponseSchema = z.object({
+  format: z.literal("pearlhub-public-manifest"),
+  formatVersion: z.literal(1),
+  source: z.object({
+    artifactId: z.string(),
+    name: z.string(),
+    slug: z.string(),
+    artifactVersionId: z.string(),
+    version: z.string(),
+    contentHash: z.string(),
+    skill: z.object({ url: z.string() }).strict(),
+  }).strict(),
+  resolution: z.object({
+    runId: z.string(),
+    manifestVersion: z.number().int().positive(),
+    resolverPolicyVersion: z.string(),
+    manifestHash: z.string(),
+    dependencies: z.array(z.object({
+      targetArtifactId: z.string(),
+      declaredRange: z.string(),
+      resolvedArtifactVersionId: z.string(),
+      resolvedVersion: z.string(),
+      resolvedContentHash: z.string(),
+      skillUrl: z.string(),
+    }).strict()),
+  }).strict(),
+}).strict().openapi("PublicCompositionManifest");
 
 const artifactLineageEntrySchema = z.object({
   id: z.string(),
@@ -379,7 +422,14 @@ const importBodySchema = z.discriminatedUnion("sourceType", [
     name: z.string().trim().min(1).max(200),
     slug: z.string().regex(artifactSlugPattern),
     visibility: z.enum(["private", "unlisted", "public"]),
-    sourceUrl: z.string().min(1).max(2_048),
+    sourceUrl: z.string().trim().min(1).max(2_048).url().refine((value) => {
+      try {
+        const url = new URL(value);
+        return url.protocol === "https:" && url.hostname === "raw.githubusercontent.com";
+      } catch {
+        return false;
+      }
+    }, "Only HTTPS URLs from raw.githubusercontent.com are supported."),
   }).strict(),
 ]).openapi("ImportRequest");
 const importRoute = createRoute({
@@ -541,6 +591,51 @@ const createVersionDependencyResolutionRoute = createRoute({
     500: { description: "Unexpected internal error.", content: { "application/json": { schema: errorResponseSchema } } },
   },
 });
+const exportBundleRoute = createRoute({
+  method: "get",
+  path: "/api/v1/artifacts/{artifactId}/versions/{version}/exports/{runId}/bundle.zip",
+  tags: ["Exports"],
+  summary: "Download a locked Portable Bundle",
+  description: "Exports the exact source Artifact Version and explicitly selected resolution run. It does not resolve dependencies again.",
+  operationId: "exportArtifactVersionBundle",
+  security: [{}, { BearerAuth: [] }],
+  request: { params: exportParams },
+  responses: {
+    200: { description: "A reproducible ZIP Portable Bundle.", content: { "application/zip": { schema: z.string().base64() } } },
+    400: { description: "The run or composition is invalid or unsupported.", content: { "application/json": { schema: errorResponseSchema } } },
+    403: { description: "The caller cannot read the source or a required dependency.", content: { "application/json": { schema: errorResponseSchema } } },
+    404: { description: "Source, Version, run or readable dependency was not found.", content: { "application/json": { schema: errorResponseSchema } } },
+    409: { description: "Required content is unavailable or invalid.", content: { "application/json": { schema: errorResponseSchema } } },
+    410: { description: "The source Artifact or dependency has been tombstoned.", content: { "application/json": { schema: errorResponseSchema } } },
+  },
+});
+const getPublicSkillRoute = createRoute({
+  method: "get",
+  path: "/api/v1/artifacts/{artifactId}/versions/{version}/skill.md",
+  tags: ["Public AI"],
+  summary: "Read canonical public Skill Markdown",
+  operationId: "getPublicArtifactVersionSkill",
+  security: [{}],
+  request: { params: publicSkillParams },
+  responses: {
+    200: { description: "Canonical Skill instructions verbatim.", content: { "text/markdown": { schema: z.string() } } },
+    404: { description: "The public Artifact or exact Version was not found.", content: { "application/json": { schema: errorResponseSchema } } },
+  },
+});
+const getPublicManifestRoute = createRoute({
+  method: "get",
+  path: "/api/v1/artifacts/{artifactId}/versions/{version}/manifest/{runId}",
+  tags: ["Public AI"],
+  summary: "Read a public locked composition manifest",
+  operationId: "getPublicArtifactVersionManifest",
+  security: [{}],
+  request: { params: publicManifestParams },
+  responses: {
+    200: { description: "Exact public composition manifest.", content: { "application/json": { schema: publicManifestResponseSchema } } },
+    400: { description: "The run or composition is invalid or unsupported.", content: { "application/json": { schema: errorResponseSchema } } },
+    404: { description: "The public source or required dependency was not found.", content: { "application/json": { schema: errorResponseSchema } } },
+  },
+});
 const workCopyRoute = createRoute({
   method: "post", path: "/api/v1/artifacts/{artifactId}/versions/{version}/work-copy", tags: ["Drafts"], summary: "Create a Draft work-copy",
   security: [{ BearerAuth: [] }], request: { params: artifactVersionParams },
@@ -559,6 +654,7 @@ export interface HttpAppDependencies {
   artifactVersionDependencies?: Pick<DraftWorkflowService, "getVersionDependencies">;
   artifactVersionCompatibilityReports?: Pick<DraftWorkflowService, "getVersionCompatibilityReports">;
   resolveSourceVersionDependencies?: Pick<SourceVersionDependencyResolution, "execute">;
+  portableBundle?: PortableBundleService;
   updateArtifactMetadata?: Pick<UpdateArtifactMetadataService, "execute">;
   drafts?: DraftWorkflow;
   deleteArtifact?: Pick<DeleteArtifactService, "execute">;
@@ -572,6 +668,38 @@ export function createHttpApp(dependencies: HttpAppDependencies) {
   const app = new OpenAPIHono<HttpEnvironment>({
     defaultHook: (result) => {
       if (!result.success) {
+          const issue = result.error.issues[0];
+          const field = issue?.path[0];
+          if (field === "slug") {
+            throw new DomainError(
+              "INVALID_REQUEST",
+              "Slug must use lowercase letters, numbers, and single hyphens.",
+            );
+          }
+          if (field === "name") {
+            throw new DomainError("INVALID_REQUEST", "Name is required and must be 200 characters or fewer.");
+          }
+          if (field === "visibility") {
+            throw new DomainError("INVALID_REQUEST", "Visibility must be private, unlisted, or public.");
+          }
+          if (field === "sourceUrl") {
+            throw new DomainError("INVALID_REQUEST", "Only an HTTPS raw.githubusercontent.com URL is supported.");
+          }
+          if (field === "content") {
+            const contentField = issue?.path[1];
+            if (contentField === "instructions") {
+              throw new DomainError("INVALID_REQUEST", "Instructions are required.");
+            }
+            if (contentField === "knowledgeFiles") {
+              throw new DomainError("INVALID_REQUEST", "Knowledge file paths and content are required.");
+            }
+            if (contentField === "dependencies") {
+              throw new DomainError("INVALID_REQUEST", "Each dependency requires a Target Artifact ID and declared SemVer range.");
+            }
+            if (contentField === "tags") {
+              throw new DomainError("INVALID_REQUEST", "Tags must be lowercase kebab-case, 50 characters or fewer, with at most 10 tags.");
+            }
+          }
         throw new DomainError("INVALID_REQUEST", "Request body is invalid.");
       }
     },
@@ -820,6 +948,45 @@ export function createHttpApp(dependencies: HttpAppDependencies) {
         resolvedAt: dependency.resolvedAt.toISOString(),
       })),
     }, 200);
+  });
+  app.openapi(exportBundleRoute, async (context) => {
+    if (!dependencies.portableBundle) throw new Error("Portable Bundle export is not configured.");
+    const principal = await dependencies.authenticator.authenticate(context.req.raw.headers);
+    const { artifactId, version, runId: rawRunId } = context.req.valid("param");
+    const runId = rawRunId.endsWith(".zip") ? rawRunId.slice(0, -4) : rawRunId;
+    parseSemVer(version);
+    const result = await dependencies.portableBundle.execute({
+      actorId: principal?.userId ?? null,
+      artifactId,
+      version,
+      runId,
+    });
+    const body = result.archive.buffer.slice(
+      result.archive.byteOffset,
+      result.archive.byteOffset + result.archive.byteLength,
+    ) as ArrayBuffer;
+    return context.body(body, 200, {
+      "Content-Type": "application/zip",
+      "Content-Disposition": `attachment; filename="${result.filename}"`,
+      "Cache-Control": "private, max-age=0",
+    });
+  });
+  app.openapi(getPublicSkillRoute, async (context) => {
+    if (!dependencies.portableBundle) throw new Error("Portable Bundle public access is not configured.");
+    const { artifactId, version } = context.req.valid("param");
+    parseSemVer(version);
+    const result = await dependencies.portableBundle.getPublicSkill({ artifactId, version });
+    return context.body(result.instructions, 200, {
+      "Content-Type": "text/markdown; charset=utf-8",
+      "Cache-Control": "public, max-age=300",
+    });
+  });
+  app.openapi(getPublicManifestRoute, async (context) => {
+    if (!dependencies.portableBundle) throw new Error("Portable Bundle public access is not configured.");
+    const { artifactId, version, runId } = context.req.valid("param");
+    parseSemVer(version);
+    const result = await dependencies.portableBundle.getPublicManifest({ artifactId, version, runId });
+    return context.json(result, 200);
   });
 
   app.onError((error, context) => {

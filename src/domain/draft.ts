@@ -147,14 +147,16 @@ export class Draft {
 }
 
 export function validateDraftContent(value: DraftContent): DraftContent {
-  if (!value || typeof value.instructions !== "string" || !Array.isArray(value.knowledgeFiles) || !Array.isArray(value.dependencies)) {
+  if (!value || typeof value.instructions !== "string" || !value.instructions.trim()
+    || !Array.isArray(value.knowledgeFiles) || !Array.isArray(value.dependencies)) {
     throw invalidDraft("Draft content requires instructions, knowledge files, and dependencies.");
   }
   const tags = normalizePearlTags(value.tags ?? []);
   const paths = new Set<string>();
   const knowledgeFiles = value.knowledgeFiles.map((file) => {
-    if (!file || typeof file.path !== "string" || typeof file.content !== "string") {
-      throw invalidDraft("Knowledge-file paths and contents must be strings.");
+    if (!file || typeof file.path !== "string" || typeof file.content !== "string"
+      || !file.path.trim() || !file.content.trim()) {
+      throw invalidDraft("Knowledge-file paths and contents are required.");
     }
     const path = normalizeKnowledgePath(file.path);
     const key = path.toLocaleLowerCase("en-US");

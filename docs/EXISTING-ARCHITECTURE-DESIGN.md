@@ -97,6 +97,9 @@ The root is the backend npm package. `web/` is a separate frontend package with 
 - Artifact, Version and lineage reads.
 - Discovery listing and discovery-index rebuilding.
 - Source-Version dependency resolution as an Application service.
+- Portable Bundle export and public Skill/manifest reads are Application
+  services; ZIP construction is an Infrastructure adapter and no ZIP library
+  is imported by Domain or HTTP code.
 
 **Important:** `ResolveSourceVersionDependenciesService` is constructed by `src/runtime.ts`, but the current HTTP route list does not expose a dedicated user-triggered resolution command. Do not invent a public endpoint or claim the complete Playground resolution flow exists.
 

@@ -2,6 +2,7 @@ import { Pool } from "pg";
 import { RebuildArtifactDiscoveryIndexService, ListArtifactsService } from "./application/discovery.js";
 import { DeleteArtifactService, DraftWorkflowService, ImportDraftService, UpdateArtifactMetadataService } from "./application/services.js";
 import { ResolveSourceVersionDependenciesService } from "./application/source-version-dependency-resolution.js";
+import { PortableBundleService } from "./application/portable-bundle.js";
 import { assertPostgresMigrationsCurrent } from "./adapters/postgres-migrations.js";
 import { FirebaseAuthenticator, createFirebaseAdminIdTokenVerifier } from "./adapters/firebase-authenticator.js";
 import {
@@ -95,6 +96,12 @@ export async function createPostgresRuntime(options: PostgresRuntimeOptions) {
       access,
       transactions,
     );
+    const portableBundle = new PortableBundleService(
+      artifacts,
+      versions,
+      dependencyRepository,
+      access,
+    );
     const deleteArtifact = new DeleteArtifactService(artifacts, access, undefined, transactions);
     const updateArtifactMetadata = new UpdateArtifactMetadataService(artifacts, access, undefined, transactions);
     const importDraft = new ImportDraftService(new SafeGitHubRawSource(), drafts);
@@ -105,6 +112,7 @@ export async function createPostgresRuntime(options: PostgresRuntimeOptions) {
         artifactVersionDependencies: drafts,
         artifactVersionCompatibilityReports: drafts,
         resolveSourceVersionDependencies,
+        portableBundle,
         drafts,
         deleteArtifact,
         updateArtifactMetadata,

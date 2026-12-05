@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
 import { createCloneDraft, createForkDraft, createWorkCopy, DraftRequestError, getPublishedVersion, getVersionCompatibilityReports, getVersionDependencies, tombstoneArtifact, type ArtifactVersionDependencies, type ArtifactVisibility, type CompatibilityReport, type PublishedVersion } from "../lib/drafts";
+import { validateName, validateSlug, validateVisibility } from "../lib/form-validation";
 
 export default function PublishedVersionView({ artifactId, version }: { artifactId: string; version: string }) {
   const router = useRouter();
@@ -90,6 +91,11 @@ export default function PublishedVersionView({ artifactId, version }: { artifact
   async function fork(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (forkPending.current) return;
+    const validationError = validateName(forkName) ?? validateSlug(forkSlug) ?? validateVisibility(forkVisibility);
+    if (validationError) {
+      setError(validationError);
+      return;
+    }
     forkPending.current = true;
     setForking(true);
     setError(null);
@@ -112,6 +118,11 @@ export default function PublishedVersionView({ artifactId, version }: { artifact
   async function clone(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (clonePending.current) return;
+    const validationError = validateName(cloneName) ?? validateSlug(cloneSlug) ?? validateVisibility(cloneVisibility);
+    if (validationError) {
+      setError(validationError);
+      return;
+    }
     clonePending.current = true;
     setCloning(true);
     setError(null);

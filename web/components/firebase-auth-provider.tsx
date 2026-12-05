@@ -25,6 +25,7 @@ import {
   initializeFirebaseAuth,
   onFirebaseAuthenticationRejected,
 } from "../lib/firebase-auth";
+import { validateEmail, validatePassword } from "../lib/form-validation";
 
 type FirebaseSessionStatus = "loading" | "signed-in" | "signed-out" | "unavailable";
 type EmailMode = "sign-in" | "create-account";
@@ -146,9 +147,18 @@ function FirebaseAuthControls() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
 
   async function submitEmail(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const validationError =
+      validateEmail(email)
+      ?? validatePassword(password, mode === "create-account");
+    if (validationError) {
+      setFormError(validationError);
+      return;
+    }
+    setFormError(null);
     setBusy(true);
     if (mode === "sign-in") await signInWithEmail(email, password);
     else await createAccount(email, password);
@@ -171,6 +181,7 @@ function FirebaseAuthControls() {
   return (
     <section className="auth-panel" aria-label="PearlHub account">
       {status === "loading" && <p role="status">Checking sign-in status…</p>}
+      {formError && <p className="create-error" role="alert">{formError}</p>}
       {status === "unavailable" && (
         <p role="status">Firebase sign-in is unavailable. Configure the public Firebase app settings to enable account access.</p>
       )}

@@ -56,6 +56,22 @@ function installFetch() {
 }
 
 describe("Draft editor", () => {
+  it("rejects an uppercase camel-case slug before sending the create request", async () => {
+    const { mock, requests } = installFetch();
+    vi.mocked(getCurrentFirebaseIdToken).mockResolvedValue("temporary-token");
+    render(<DraftEditor />);
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: "Book Shelf Scan to CSV" } });
+    fireEvent.change(screen.getByLabelText(/^Slug/), { target: { value: "ShelfScanCSV" } });
+    fireEvent.change(screen.getByLabelText(/Instructions/), { target: { value: "Catalog shelves." } });
+    fireEvent.click(screen.getByRole("button", { name: "Create Draft" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Slug must use lowercase letters, numbers, and single hyphens.",
+    );
+    expect(mock).not.toHaveBeenCalled();
+    expect(requests).toEqual([]);
+  });
+
   it("creates, edits, previews, then publishes with one Publish API request", async () => {
     const { mock, requests } = installFetch();
     vi.mocked(getCurrentFirebaseIdToken).mockResolvedValue("temporary-token");
